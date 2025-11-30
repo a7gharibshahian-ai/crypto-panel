@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="fa" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Crypto Multi-Model Backtester</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root {
+      --bg: #020617;
+      --bg-soft: #02081b;
+      --bg-card: #020617;
+      --border: #1e293b;
+      --accent: #3b82f6;
+      --accent-soft: #1d4ed8;
+      --accent-pink: #fb7185;
+      --accent-green: #22c55e;
+      --text: #e5e7eb;
+      --text-soft: #9ca3af;
+      --danger: #ef4444;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f2937 0, #020617 45%);
+      color: var(--text);
+      padding: 20px;
+    }
+    .app { max-width: 1300px; margin: 0 auto; }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      letter-spacing: 0.02em;
+    }
+    .subtitle {
+      margin-bottom: 18px;
+      color: var(--text-soft);
+      font-size: 13px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr);
+      gap: 18px;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: linear-gradient(145deg, #020617, #020617 55%, #0b1220);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 16px 18px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.9);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #cbd5f5;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(34,197,94,0.4);
+      color: #4ade80;
+      background: rgba(16,185,129,0.06);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .badge-dot {
+      width:6px;height:6px;border-radius:999px;background:#22c55e;
+    }
+
+    .form-grid { display: grid; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field-label {
+      display:flex;justify-content:space-between;align-items:center;
+      font-size:11px;color:var(--text-soft);font-weight:500;
+    }
+    .field-label span.main { text-transform: uppercase; letter-spacing:.03em; }
+    .field-label span.sub { font-size:10px;color:#6b7280; }
+
+    select, input {
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      font-size: 13px;
+      background: #020617;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(59,130,246,0.5);
+      background:#020819;
+    }
+    input::placeholder { color:#4b5563; }
+
+    .row-2 { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+
+    .btn {
+      width:100%;margin-top:10px;
+      padding:9px 14px;border-radius:999px;border:none;
+      background:linear-gradient(135deg,var(--accent),var(--accent-soft));
+      color:#fff;font-size:13px;font-weight:600;letter-spacing:.06em;
+      text-transform:uppercase;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:6px;
+      box-shadow:0 16px 32px rgba(37,99,235,0.6);
+      transition:transform .08s,box-shadow .08s,filter .08s;
+    }
+    .btn:hover { transform:translateY(-1px);filter:brightness(1.04); }
+    .btn:active { transform:translateY(0);box-shadow:0 10px 18px rgba(37,99,235,0.5); }
+    .btn-secondary {
+      background: transparent;
+      border: 1px dashed rgba(148,163,184,0.6);
+      color: var(--text-soft);
+      box-shadow:none;
+      margin-top:6px;
+    }
+    .btn-secondary:hover {
+      filter:none;
+      background:rgba(15,23,42,0.9);
+      transform:none;
+    }
+
+    .status { margin-top:6px;font-size:11px;color:var(--danger);min-height:14px; }
+
+    .right-col { display:flex;flex-direction:column;gap:16px; }
+
+    #chart-container { height:310px; }
+
+    /* Models container */
+    #modelsContainer { display:flex;flex-direction:column;gap:10px;margin-top:10px; }
+    .model-card {
+      background: radial-gradient(circle at top left,#020617,#020617 50%,#050814);
+      border-radius: 14px;
+      border:1px solid #111827;
+      padding:10px 12px;
+    }
+    .model-header {
+      display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;
+    }
+    .model-title { font-size:12px;font-weight:600; }
+    .model-tag { font-size:10px;color:#9ca3af; }
+
+    .param-row { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+    @media (max-width:600px){ .param-row{grid-template-columns:1fr;} }
+
+    .param-label {
+      font-size:11px;color:#9ca3af;display:flex;align-items:center;justify-content:space-between;
+    }
+    .info-icon {
+      width:15px;height:15px;border-radius:999px;border:1px solid #4b5563;
+      display:inline-flex;align-items:center;justify-content:center;
+      font-size:10px;color:#9ca3af;cursor:pointer;margin-left:4px;
+    }
+
+    .param-tooltip {
+      display:none;margin-top:4px;font-size:10px;line-height:1.6;color:#9ca3af;
+      background:#020617;border-radius:10px;padding:6px 8px;
+      border:1px dashed #374151;
+    }
+    .param-tooltip.visible { display:block; }
+
+    /* Metrics table */
+    .metrics-wrapper {
+      max-height:310px;overflow:auto;border-radius:var(--radius);
+      border:1px solid var(--border);background:#020617;
+    }
+    table.metrics { width:100%;border-collapse:collapse;font-size:11px;color:#9ca3af; }
+    table.metrics thead { position:sticky;top:0;background:#020617;z-index:1; }
+    table.metrics th, table.metrics td {
+      padding:6px 8px;border-bottom:1px solid #111827;border-right:1px solid #111827;
+      white-space:nowrap;text-align:right;
+    }
+    table.metrics th:first-child, table.metrics td:first-child{ text-align:left; }
+    table.metrics th:last-child, table.metrics td:last-child{border-right:none;}
+    table.metrics tbody tr:nth-child(odd){background:#02081b;}
+    table.metrics tbody tr:hover{background:#111827;}
+    td.positive { color:#4ade80; }
+    td.negative { color:#f97373; }
+
+    /* Modal */
+    .modal-backdrop {
+      position:fixed;inset:0;background:rgba(15,23,42,0.85);
+      display:none;align-items:center;justify-content:center;z-index:50;
+    }
+    .modal-backdrop.visible { display:flex; }
+    .modal {
+      width: min(480px, 94vw);
+      background:#020617;border-radius:18px;border:1px solid #1f2937;
+      padding:18px 20px;box-shadow:0 30px 80px rgba(15,23,42,0.95);
+    }
+    .modal h2 { margin:0 0 8px;font-size:16px; }
+    .modal p { margin:0 0 12px;font-size:12px;color:#9ca3af; }
+    .model-list { display:flex;flex-direction:column;gap:8px;margin-bottom:12px; }
+    .model-option {
+      display:flex;align-items:center;justify-content:space-between;
+      padding:8px 10px;border-radius:10px;border:1px solid #1f2937;
+      background:#02081b;cursor:pointer;
+    }
+    .model-option input { margin-right:8px; }
+    .model-option span.name { font-size:13px;font-weight:500; }
+    .model-option span.desc { font-size:11px;color:#9ca3af; }
+    .modal-actions {
+      display:flex;justify-content:flex-end;gap:8px;margin-top:4px;
+    }
+    .btn-small {
+      padding:6px 10px;border-radius:999px;border:none;
+      font-size:11px;cursor:pointer;
+    }
+    .btn-outline {
+      background:transparent;border:1px solid #4b5563;color:#e5e7eb;
+    }
+    .btn-primary {
+      background:var(--accent);border:none;color:#fff;font-weight:600;
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+  <h1>Crypto Adaptive Multi-Model Backtester</h1>
+  <div class="subtitle">
+    انتخاب رمز ارز، دوره آزمایش و مدل‌ها؛ سپس اجرای بک‌تست و مقایسهٔ عملکرد (مدل‌ها + Buy &amp; Hold).
+  </div>
+
+  <div class="layout">
+    <!-- LEFT PANEL -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">General Settings</div>
+        <div class="badge"><span class="badge-dot"></span> Live Backtest</div>
+      </div>
+
+      <div class="form-grid">
+        <!-- Crypto selector -->
+        <div class="field">
+          <div class="field-label">
+            <span class="main">CRYPTO</span>
+            <span class="sub">بازار مورد آزمایش</span>
+          </div>
+          <select id="crypto">
+            <option value="BTC-USD">BTC</option>
+            <option value="ETH-USD">ETH</option>
+            <option value="BNB-USD">BNB</option>
+            <option value="ADA-USD">ADA</option>
+            <option value="XRP-USD">XRP</option>
+            <option value="SOL-USD">SOL</option>
+          </select>
+        </div>
+
+        <!-- Dates -->
+        <div class="field">
+          <div class="field-label">
+            <span class="main">TEST PERIOD</span>
+            <span class="sub">YYYY-MM-DD</span>
+          </div>
+          <div class="row-2">
+            <input type="date" id="testStart">
+            <input type="date" id="testEnd">
+          </div>
+        </div>
+
+        <!-- Model cards container -->
+        <div class="field">
+          <div class="field-label">
+            <span class="main">MODELS</span>
+            <span class="sub">مدل‌های مقایسه‌ای</span>
+          </div>
+          <div id="modelsContainer"></div>
+          <button class="btn-secondary" id="addModelBtn">
+            + ADD MODEL
+          </button>
+        </div>
+
+        <!-- Run -->
+        <button class="btn" id="runBtn">
+          <span>▶ RUN BACKTEST</span>
+        </button>
+        <div id="status" class="status"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-col">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Equity Curve</div>
+        </div>
+        <div id="chart-container">
+          <canvas id="equityChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Metrics Comparison</div>
+        </div>
+        <div class="metrics-wrapper">
+          <table class="metrics" id="metricsTable">
+            <thead>
+              <tr id="metricsHeaderRow">
+                <th>Metric</th>
+                <!-- model columns will be injected here -->
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODEL SELECTOR MODAL -->
+<div id="modelModalBackdrop" class="modal-backdrop">
+  <div class="modal">
+    <h2>انتخاب مدل‌ها</h2>
+    <p>مدل‌هایی را که می‌خواهید روی آن‌ها بک‌تست انجام شود انتخاب کنید. Buy &amp; Hold همیشه به‌عنوان خط پایه نمایش داده می‌شود.</p>
+    <div class="model-list">
+      <label class="model-option">
+        <div>
+          <input type="checkbox" value="VAM-Net" checked>
+          <span class="name">VAM-Net</span>
+          <div class="desc">مدل مومنتوم تطبیقی با لایه یادگیری ماشین و رژیم نوسان</div>
+        </div>
+      </label>
+      <label class="model-option">
+        <div>
+          <input type="checkbox" value="Momentum">
+          <span class="name">Momentum</span>
+          <div class="desc">استراتژی مومنتوم ساده مبتنی بر میانگین‌های متحرک</div>
+        </div>
+      </label>
+      <label class="model-option">
+        <div>
+          <input type="checkbox" value="MeanReversion">
+          <span class="name">Mean Reversion</span>
+          <div class="desc">استراتژی بازگشت به میانگین بر اساس Z-Score قیمت</div>
+        </div>
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-small btn-outline" id="closeModelModal">انصراف</button>
+      <button class="btn-small btn-primary" id="saveModelsBtn">Save Models</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---- Model meta definitions: params + tooltips (Farsi) ----
+  const MODEL_DEFS = {
+    "VAM-Net": {
+      label: "VAM-Net (Volatility-Adaptive ML Momentum)",
+      tag: "مدل اصلی سه‌لایه",
+      params: [
+        {
+          id: "vam_ns",
+          name: "n_s",
+          label: "Short MA (n_s)",
+          placeholder: "مثال: 15 (۵ تا ۵۰)",
+          min: 5, max: 50, step: 1,
+          help: "تعداد روزهای میانگین متحرک کوتاه‌مدت. مقدار کم → واکنش سریع ولی نویزی؛ مقدار زیاد → واکنش کندتر و سیگنال‌های نرم‌تر."
+        },
+        {
+          id: "vam_nl",
+          name: "n_l",
+          label: "Long MA (n_l)",
+          placeholder: "مثال: 80 (۵۰ تا ۲۰۰)",
+          min: 50, max: 200, step: 1,
+          help: "تعداد روزهای میانگین متحرک بلندمدت. مقدار کم → روندها زودتر تشخیص می‌شوند؛ مقدار زیاد → فقط روندهای خیلی پایدار دیده می‌شوند."
+        },
+        {
+          id: "vam_sl",
+          name: "stop_loss_ratio",
+          label: "Stop-Loss",
+          placeholder: "مثال: 0.05 (۵٪)",
+          min: 0.0, max: 0.1, step: 0.001,
+          help: "حد ضرر نسبی. مقدار کم → خروج سریع از ضررهای کوچک؛ مقدار زیاد → تحمل نوسان بیشتر اما ریسک افت بالاتر."
+        },
+        {
+          id: "vam_tp",
+          name: "take_profit_ratio",
+          label: "Take-Profit",
+          placeholder: "مثال: 0.15 (۱۵٪)",
+          min: 0.0, max: 0.3, step: 0.001,
+          help: "حد سود نسبی. مقدار کم → قفل کردن سودهای کوچک؛ مقدار زیاد → اجازه رشد بیشتر به روند ولی با احتمال برگشت."
+        },
+        {
+          id: "vam_tc",
+          name: "transaction_cost",
+          label: "Tx Cost",
+          placeholder: "مثال: 0.001 (۰.۱٪)",
+          min: 0.0, max: 0.01, step: 0.0001,
+          help: "هزینه معامله به‌صورت کسری از حجم. مقدار بالاتر → استراتژی‌های پرمعامله آسیب بیشتری می‌بینند."
+        }
+      ]
+    },
+    "Momentum": {
+      label: "Momentum Strategy",
+      tag: "مومنتوم کلاسیک",
+      params: [
+        {
+          id: "mom_ns",
+          name: "n_s",
+          label: "Short MA (n_s)",
+          placeholder: "مثال: 10 (۵ تا ۵۰)",
+          min: 5, max: 50, step: 1,
+          help: "میانگین متحرک سریع برای تشخیص مومنتوم کوتاه‌مدت."
+        },
+        {
+          id: "mom_nl",
+          name: "n_l",
+          label: "Long MA (n_l)",
+          placeholder: "مثال: 60 (۵۰ تا ۲۰۰)",
+          min: 50, max: 200, step: 1,
+          help: "میانگین متحرک کند؛ سیگنال اصلی خرید وقتی کوتاه‌مدت بالاتر از این قرار می‌گیرد."
+        }
+      ]
+    },
+    "MeanReversion": {
+      label: "Mean Reversion Strategy",
+      tag: "بازگشت به میانگین",
+      params: [
+        {
+          id: "mr_window",
+          name: "lookback",
+          label: "Window",
+          placeholder: "مثال: 20 (۱۰ تا ۶۰)",
+          min: 10, max: 120, step: 1,
+          help: "طول پنجره محاسبه میانگین و انحراف معیار. مقدار کم → حساس به شوک‌های کوتاه؛ مقدار زیاد → هموارتر."
+        },
+        {
+          id: "mr_z",
+          name: "z_entry",
+          label: "Entry Z-Score",
+          placeholder: "مثال: 1.5 (۱ تا ۳)",
+          min: 0.5, max: 3.0, step: 0.1,
+          help: "آستانه Z-Score برای ورود. مقدار کم → معاملات بیشتر و حساس؛ مقدار زیاد → فقط انحراف‌های شدید معامله می‌شوند."
+        }
+      ]
+    }
+  };
+
+  // ---- Helpers for tooltips ----
+  function toggleTooltip(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle("visible");
+  }
+
+  // ---- Build model cards dynamically ----
+  const modelsContainer = document.getElementById("modelsContainer");
+
+  function renderModelCards(selectedNames) {
+    modelsContainer.innerHTML = "";
+    selectedNames.forEach(modelName => {
+      const def = MODEL_DEFS[modelName];
+      if (!def) return;
+      const card = document.createElement("div");
+      card.className = "model-card";
+      card.dataset.model = modelName;
+
+      const header = document.createElement("div");
+      header.className = "model-header";
+      header.innerHTML = `
+        <div>
+          <div class="model-title">${def.label}</div>
+          <div class="model-tag">${def.tag}</div>
+        </div>
+      `;
+      card.appendChild(header);
+
+      const rows = document.createElement("div");
+      rows.className = "param-row";
+
+      def.params.forEach((p, idx) => {
+        const wrap = document.createElement("div");
+        wrap.className = "field";
+
+        const tipId = `tip_${modelName}_${p.id}`;
+
+        wrap.innerHTML = `
+          <div class="param-label">
+            <span>${p.label}</span>
+            <span class="info-icon" onclick="toggleTooltip('${tipId}')">i</span>
+          </div>
+          <input
+            type="number"
+            id="${p.id}"
+            data-model="${modelName}"
+            data-param="${p.name}"
+            placeholder="${p.placeholder}"
+            step="${p.step}"
+            ${p.min!==undefined ? `min="${p.min}"` : ""}
+            ${p.max!==undefined ? `max="${p.max}"` : ""}
+          />
+          <div class="param-tooltip" id="${tipId}">
+            ${p.help}
+          </div>
+        `;
+        rows.appendChild(wrap);
+      });
+
+      card.appendChild(rows);
+      modelsContainer.appendChild(card);
+    });
+  }
+
+  // ---- Modal logic ----
+  const modalBackdrop = document.getElementById("modelModalBackdrop");
+  const addModelBtn = document.getElementById("addModelBtn");
+  const saveModelsBtn = document.getElementById("saveModelsBtn");
+  const closeModalBtn = document.getElementById("closeModelModal");
+
+  function openModelModal() {
+    modalBackdrop.classList.add("visible");
+  }
+  function closeModelModal() {
+    modalBackdrop.classList.remove("visible");
+  }
+
+  addModelBtn.addEventListener("click", openModelModal);
+  closeModalBtn.addEventListener("click", closeModelModal);
+
+  saveModelsBtn.addEventListener("click", () => {
+    const checks = modalBackdrop.querySelectorAll("input[type=checkbox]");
+    const selected = [];
+    checks.forEach(ch => { if (ch.checked) selected.push(ch.value); });
+    if (selected.length === 0) {
+      // حداقل یک مدل را نگه می‌داریم
+      selected.push("VAM-Net");
+      checks[0].checked = true;
+    }
+    renderModelCards(selected);
+    closeModelModal();
+  });
+
+  // ---- Default: فقط VAM-Net انتخاب شده است ----
+  renderModelCards(["VAM-Net"]);
+
+  // ---- Chart setup ----
+  const chartCtx = document.getElementById("equityChart").getContext("2d");
+  let equityChart = new Chart(chartCtx, {
+    type: "line",
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: "Buy & Hold",
+          data: [],
+          borderColor: "#fb7185",
+          borderWidth: 1.7,
+          tension: 0.12
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { color: "#9ca3af" }, grid: { display:false } },
+        y: { ticks: { color: "#9ca3af" }, grid: { color:"#1f2937" } }
+      },
+      plugins: {
+        legend: { labels:{color:"#e5e7eb"} }
+      }
+    }
+  });
+
+  // ---- Metrics table rendering ----
+  function renderMetricsTable(metrics) {
+    const headerRow = document.getElementById("metricsHeaderRow");
+    const tbody = document.querySelector("#metricsTable tbody");
+    headerRow.innerHTML = "<th>Metric</th>";
+
+    const modelNames = Object.keys(metrics);
+    modelNames.forEach(name => {
+      const th = document.createElement("th");
+      th.textContent = name;
+      headerRow.appendChild(th);
+    });
+
+    const metricKeys = Object.keys(metrics[modelNames[0]] || {});
+    tbody.innerHTML = "";
+    metricKeys.forEach(key => {
+      const tr = document.createElement("tr");
+      const tdName = document.createElement("td");
+      tdName.textContent = key;
+      tr.appendChild(tdName);
+
+      modelNames.forEach(name => {
+        const v = metrics[name][key];
+        const td = document.createElement("td");
+        if (v === null || v === undefined || isNaN(v)) {
+          td.textContent = "NaN";
+        } else {
+          td.textContent = Number(v).toFixed(5);
+          if (["Return / Log Return","Cumulative Return","Sharpe Ratio","Sortino Ratio",
+               "Calmar Ratio","Win Rate","Hit Ratio","Profit Factor","Net Profit",
+               "Signal Stability Index"].includes(key)) {
+            td.className = v >= 0 ? "positive" : "negative";
+          }
+          if (["Max Drawdown","Loss Amount","Ulcer Index"].includes(key)) {
+            td.className = v <= 0 ? "negative" : "positive";
+          }
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ---- Run button ----
+  const statusEl = document.getElementById("status");
+  document.getElementById("runBtn").addEventListener("click", async () => {
+    statusEl.textContent = "در حال اجرای بک‌تست...";
+    const crypto = document.getElementById("crypto").value;
+    const test_start = document.getElementById("testStart").value;
+    const test_end   = document.getElementById("testEnd").value;
+
+    if (!test_start || !test_end) {
+      statusEl.textContent = "لطفاً تاریخ شروع و پایان را وارد کنید.";
+      return;
+    }
+
+    // read model cards + params
+    const models = [];
+    const cards = document.querySelectorAll(".model-card");
+    cards.forEach(card => {
+      const modelName = card.dataset.model;
+      const inputs = card.querySelectorAll("input[data-param]");
+      const paramDict = {};
+      inputs.forEach(inp => {
+        const pName = inp.dataset.param;
+        const val = parseFloat(inp.value);
+        if (!isNaN(val)) paramDict[pName] = val;
+      });
+      models.push({ name: modelName, params: paramDict });
+    });
+
+    try {
+      const res = await fetch("/run-model", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ crypto, test_start, test_end, models })
+      });
+      const data = await res.json();
+
+      // update chart
+      equityChart.data.labels = data.equity_dates;
+      equityChart.data.datasets = [
+        {
+          label: "Buy & Hold",
+          data: data.equity_bh,
+          borderColor: "#fb7185",
+          borderWidth: 1.7,
+          tension: 0.12
+        }
+      ];
+      const palette = ["#3b82f6","#22c55e","#facc15","#a855f7","#ec4899","#14b8a6"];
+      let idx = 0;
+      Object.entries(data.strategies_equity).forEach(([name, series]) => {
+        equityChart.data.datasets.push({
+          label: name,
+          data: series,
+          borderColor: palette[idx % palette.length],
+          borderWidth: 1.9,
+          tension: 0.15
+        });
+        idx++;
+      });
+      equityChart.update();
+
+      renderMetricsTable(data.metrics);
+      statusEl.textContent = "تمام شد.";
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = "خطا در اجرای بک‌تست. لاگ کنسول/سرور را بررسی کنید.";
+    }
+  });
+</script>
+</body>
+</html>
